@@ -1,0 +1,32 @@
+.back {
+  display: inline-block;
+  margin-bottom: var(--space-2);
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.back:hover {
+  color: var(--accent);
+}
+
+.author {
+  font-size: 2rem;
+  margin-bottom: var(--space-2);
+}
+
+.image {
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  display: block;
+}
+
+.meta {
+  margin-top: var(--space-2);
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.meta a {
+  text-decoration: underline;
+}

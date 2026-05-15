@@ -1,36 +1,111 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Picsum Gallery in Next.js
 
-## Getting Started
+A small Next.js application that lists images from the [Picsum Photos API](https://picsum.photos/) and shows the author's name when you click an image.
 
-First, run the development server:
+## What it does
+
+1. **Image list** — the home page (`/`) fetches `https://picsum.photos/v2/list` on the server and renders a responsive grid of thumbnails.
+2. **Author on click** — clicking a thumbnail navigates to `/images/[id]`, where the author's name is the page headline alongside a larger image.
+
+## Stack
+
+- **[Next.js](https://nextjs.org/) 16** (App Router) with React Server Components
+- **React 19** + **TypeScript**
+- **Node.js 23**
+- **CSS Modules** (no styling framework — easy to read and extend)
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+nvm use            # picks up Node 23 from .nvmrc
+npm install
+npm run dev        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Scripts
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Script           | What it does                                    |
+| ---------------- | ----------------------------------------------- |
+| `npm run dev`    | Start the Next.js dev server                    |
+| `npm run build`  | Production build (also type-checks the project) |
+| `npm run start`  | Run the production build                        |
+| `npm run lint`   | Lint with ESLint (Next.js config)               |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Architecture
 
-## Learn More
+```mermaid
+flowchart LR
+  U[User Browser] -->|GET /| H[Next.js Server]
+  U -->|GET /images/:id| H
+  H -->|Server Component<br/>fetch + cache| L[(lib/picsum.ts)]
+  L -->|HTTPS| P[picsum.photos<br/>/v2/list]
+  H -->|HTML + RSC payload| U
+  U -->|next/image optimized<br/>image requests| P
+```
 
-To learn more about Next.js, take a look at the following resources:
+- Pages are **Server Components** — data is fetched on the server and HTML streams to the browser; no client-side data fetching library is needed.
+- `lib/picsum.ts` is the only place that knows about the Picsum API. Both pages call into it.
+- Both pages call `getImages()` with the same limit, so Next.js's `fetch` cache (`{ next: { revalidate: 3600 } }`) deduplicates the underlying request between the home and detail pages within the revalidation window.
+- Remote images are served through `next/image` after whitelisting `picsum.photos` in [`next.config.ts`](./next.config.ts).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Sequence: viewing an image
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```mermaid
+sequenceDiagram
+  actor User
+  participant Browser
+  participant Next as Next.js Server
+  participant Lib as lib/picsum.ts
+  participant Picsum as picsum.photos
 
-## Deploy on Vercel
+  User->>Browser: Open /
+  Browser->>Next: GET /
+  Next->>Lib: getImages()
+  Lib->>Picsum: GET /v2/list
+  Picsum-->>Lib: PicsumImage[]
+  Lib-->>Next: PicsumImage[]
+  Next-->>Browser: HTML (gallery grid)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+  User->>Browser: Click image
+  Browser->>Next: GET /images/:id
+  Next->>Lib: getImageById(id)
+  Lib-->>Next: PicsumImage (cache hit)
+  Next-->>Browser: HTML (author + full image)
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Project structure
+
+```
+.
+├── app/
+│   ├── layout.tsx              # Root layout: HTML shell, shared header + main container
+│   ├── layout.module.css
+│   ├── page.tsx                # Home → image list (Server Component)
+│   ├── page.module.css
+│   ├── globals.css             # Reset + design tokens (color, spacing, radius)
+│   ├── not-found.tsx           # 404 (unknown image id)
+│   ├── favicon.ico
+│   └── images/
+│       └── [id]/
+│           ├── page.tsx        # Detail → shows author name
+│           └── page.module.css
+├── components/
+│   ├── ImageCard.tsx           # Thumbnail card (wraps next/link)
+│   ├── ImageCard.module.css
+│   ├── ImageGrid.tsx           # Presentational grid
+│   └── ImageGrid.module.css
+├── lib/
+│   └── picsum.ts               # getImages(), getImageById()
+├── next.config.ts              # remotePatterns for picsum.photos
+├── tsconfig.json
+├── .nvmrc                      # 23
+└── package.json
+```
+
+## Design choices
+
+- **Server Components for data fetching.** No `useEffect`, no client-side loading spinners — the page arrives with data already rendered. Simpler code, faster first paint.
+- **Single data module.** `lib/picsum.ts` is the only seam between the app and the Picsum API. Swapping the data source means editing one file.
+- **`getImageById` reuses `getImages`.** Picsum's `/v2/list` is the endpoint the challenge calls out by name. Both pages issue the same fetch URL, so Next.js's `fetch` cache means the second call costs nothing within the revalidation window.
+- **CSS Modules over a framework.** Zero extra dependencies and no framework-specific syntax to read — anyone with plain CSS knowledge can extend the styling on the fly.
+

@@ -1,0 +1,22 @@
+.header {
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+
+.headerInner {
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: var(--space-2) var(--space-2);
+}
+
+.brand {
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.main {
+  max-width: var(--container);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-2);
+}
